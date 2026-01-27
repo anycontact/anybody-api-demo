@@ -321,7 +321,7 @@ class AnybodyClient:
 
     # ==================== Enrichment ====================
 
-    def enrich_contacts(self, contacts: List[Dict[str, str]]) -> Dict[str, Any]:
+    def enrich_contacts(self, contacts: List[Dict[str, str]], name: str = None) -> Dict[str, Any]:
         """
         Enrich contacts from LinkedIn URLs or name+company.
 
@@ -331,28 +331,34 @@ class AnybodyClient:
             contacts: List of contact data, each with either:
                       - {"linkedin_url": "https://linkedin.com/in/..."}
                       - {"first_name": "John", "last_name": "Doe", "company_domain": "example.com"}
+            name: Optional name for the enrichment job
 
         Returns:
-            Enrichment job with task_id
+            Enrichment job with id, name, status, total, list_id, created_at
 
         Example:
             >>> job = client.enrich_contacts([
             ...     {"linkedin_url": "https://linkedin.com/in/johndoe"},
             ...     {"first_name": "Jane", "last_name": "Smith", "company_domain": "acme.com"}
             ... ])
-            >>> status = client.get_enrichment_status(job['job_id'])
+            >>> status = client.get_enrichment_status(job['id'])
         """
-        return self._request("POST", "/enrichment/jobs/", json=contacts)
+        payload = {"rows": contacts}
+        if name:
+            payload["name"] = name
+        return self._request("POST", "/enrichment/jobs/", json=payload)
 
-    def get_enrichment_status(self, job_id: str) -> Dict[str, Any]:
+    def get_enrichment_status(self, job_id: int) -> Dict[str, Any]:
         """
         Check enrichment job status and retrieve results.
 
         Args:
-            job_id: The job ID from enrich_contacts
+            job_id: The job ID from enrich_contacts (integer)
 
         Returns:
-            Job status, progress, and enriched contact data
+            Job status with: id, name, status, total, processed, matched,
+            not_found, failed, error_message, list_id, created_at,
+            started_at, completed_at
         """
         return self._request("GET", f"/enrichment/jobs/{job_id}/")
 

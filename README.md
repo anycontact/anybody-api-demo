@@ -1,19 +1,84 @@
-# Anybody.com API - Python Client for B2B Lead Discovery
+# Anybody.com API - Python Client for B2B Lead Enrichment
 
 [![Python Version](https://img.shields.io/pypi/pyversions/anybody-api)](https://pypi.org/project/anybody-api/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-**Find verified B2B contact emails and phone numbers with the [Anybody.com](https://anybody.com) API.**
+**Enrich your leads with verified B2B contact data using the [Anybody.com](https://anybody.com) API.**
 
-The Anybody.com API provides access to millions of verified business contacts, company data, and real-time email verification. Perfect for sales teams, recruiters, and marketers who need accurate B2B lead data.
+Transform LinkedIn URLs or name+company combinations into verified emails and phone numbers. Perfect for sales teams, recruiters, and marketers who need accurate B2B contact data.
+
+## Lead Enrichment - Primary Use Case
+
+The most common use case for the Anybody.com API is **lead enrichment** - taking a list of prospects and finding their verified contact information.
+
+### Quick Example: Enrich Leads
+
+```python
+from anybody_client import AnybodyClient
+
+client = AnybodyClient(api_key="your_api_key")
+
+# Enrich from LinkedIn URLs
+job = client.enrich_contacts([
+    {"linkedin_url": "https://linkedin.com/in/satyanadella"},
+    {"linkedin_url": "https://linkedin.com/in/sundarpichai"},
+], name="Sales Prospects Q1")
+
+print(f"Job started: {job['id']}")
+
+# Or enrich from name + company domain
+job = client.enrich_contacts([
+    {"first_name": "John", "last_name": "Doe", "company_domain": "salesforce.com"},
+    {"first_name": "Jane", "last_name": "Smith", "company_domain": "hubspot.com"},
+], name="Conference Leads")
+
+# Check enrichment status
+status = client.get_enrichment_status(job['id'])
+print(f"Status: {status['status']}")
+print(f"Matched: {status['matched']}/{status['total']}")
+
+# Get enriched results from the list
+results = client.get_list_contents(job['list_id'])
+for contact in results['results']:
+    print(f"{contact['full_name']}: {contact['business_emails']}")
+```
+
+### Enrichment Input Options
+
+You can enrich contacts using either:
+
+| Input Type | Required Fields | Best For |
+|------------|-----------------|----------|
+| LinkedIn URL | `linkedin_url` | Sales Navigator exports, LinkedIn scrapes |
+| Name + Company | `first_name`, `last_name`, `company_domain` | CRM data, event attendees, business cards |
+
+**Pro tip:** You can mix both input types in a single enrichment job!
+
+### Enrichment Response
+
+```json
+{
+  "id": 123,
+  "name": "Sales Prospects Q1",
+  "status": "completed",
+  "total": 100,
+  "processed": 100,
+  "matched": 85,
+  "not_found": 12,
+  "failed": 3,
+  "list_id": 456,
+  "created_at": "2024-01-15T10:00:00Z",
+  "completed_at": "2024-01-15T10:02:30Z"
+}
+```
 
 ## Features
 
-- **Contact Search** - Search 200M+ B2B contacts by job title, company, location, and more
-- **Email Verification** - Real-time SMTP verification with catch-all and disposable detection
-- **Company Database** - Access enriched company profiles with firmographics and technographics
-- **LinkedIn Enrichment** - Find verified emails from LinkedIn profile URLs
-- **Bulk Processing** - Verify up to 2,000 emails or enrich hundreds of leads per request
+- **Lead Enrichment** - Find verified emails and phones from LinkedIn URLs or name+company
+- **Contact Search** - Search 200M+ B2B contacts by job title, company, location
+- **Email Verification** - Real-time SMTP verification with catch-all detection
+- **Company Database** - Access enriched company profiles with firmographics
+- **Bulk Processing** - Enrich hundreds of leads or verify up to 2,000 emails per request
 
 ## Quick Start
 
@@ -26,8 +91,8 @@ pip install requests
 Or clone this repository:
 
 ```bash
-git clone https://github.com/anybody-com/anybody-api-python.git
-cd anybody-api-python
+git clone https://github.com/anycontact/anybody-api-demo.git
+cd anybody-api-demo
 pip install -r requirements.txt
 ```
 
@@ -41,58 +106,102 @@ pip install -r requirements.txt
 export ANYBODY_API_KEY="your_api_key_here"
 ```
 
-### Basic Usage
+### Run the Examples
 
-```python
-from anybody_client import AnybodyClient
+```bash
+# Lead enrichment examples (recommended starting point)
+python examples/enrich_leads.py
 
-# Initialize the client
-client = AnybodyClient(api_key="your_api_key")
+# Contact search examples
+python examples/search_contacts.py
 
-# Search for contacts
-results = client.search_people(
-    job_title="CTO",
-    location="San Francisco",
-    email_filter="verified_email"
-)
-
-for contact in results['results']:
-    print(f"{contact['full_name']} - {contact['current_company']}")
+# Email verification examples
+python examples/verify_emails.py
 ```
 
 ## API Examples
 
-### Search for B2B Contacts
+### Enrich Leads from LinkedIn
 
-Find decision-makers at any company with powerful filtering options:
+```python
+from anybody_client import AnybodyClient
+
+client = AnybodyClient(api_key="your_api_key")
+
+# Submit enrichment job
+job = client.enrich_contacts([
+    {"linkedin_url": "https://linkedin.com/in/johndoe"},
+    {"linkedin_url": "https://linkedin.com/in/janesmith"},
+], name="LinkedIn Prospects")
+
+print(f"Job ID: {job['id']}, List ID: {job['list_id']}")
+
+# Poll for completion
+import time
+while True:
+    status = client.get_enrichment_status(job['id'])
+    print(f"Progress: {status['processed']}/{status['total']}")
+
+    if status['status'] == 'completed':
+        break
+    time.sleep(2)
+
+# Get enriched contacts
+results = client.get_list_contents(job['list_id'])
+for contact in results['results']:
+    print(f"Name: {contact['full_name']}")
+    print(f"Emails: {contact.get('business_emails', [])}")
+    print(f"Phones: {contact.get('mobile_phones', [])}")
+```
+
+### Enrich Leads from Name + Company
+
+```python
+# Perfect for CRM data enrichment
+job = client.enrich_contacts([
+    {
+        "first_name": "John",
+        "last_name": "Smith",
+        "company_domain": "salesforce.com"
+    },
+    {
+        "first_name": "Sarah",
+        "last_name": "Johnson",
+        "company_domain": "hubspot.com"
+    }
+], name="CRM Enrichment")
+
+# The response includes a list_id for retrieving results
+print(f"Results will be in list: {job['list_id']}")
+```
+
+### Search for B2B Contacts
 
 ```python
 # Search by job title and location
 ctos = client.search_people(
     job_title="CTO",
-    location="New York, NY",
+    location="San Francisco, CA",
+    email_filter="verified_email",
     limit=25
 )
 
-# Semantic search with AI
+print(f"Found {ctos['count']} CTOs with verified emails")
+
+for contact in ctos['results']:
+    print(f"{contact['full_name']} - {contact['current_company']}")
+
+# AI-powered semantic search
 marketers = client.search_people(
     search="VP of Marketing at Series A SaaS companies",
     email_filter="verified_email"
-)
-
-# Filter by company
-employees = client.search_people(
-    company_id="company_123",
-    email_filter="has_email"
 )
 ```
 
 ### Verify Email Addresses
 
-Check email deliverability before sending cold emails:
-
 ```python
-# Verify emails in real-time
+# Real-time email verification
 result = client.verify_emails([
     "john@example.com",
     "jane@company.com"
@@ -107,33 +216,7 @@ job = client.bulk_verify_emails(large_email_list)
 status = client.get_bulk_verification_status(job['task_id'])
 ```
 
-### Enrich Leads from LinkedIn
-
-Convert LinkedIn URLs to verified contact data:
-
-```python
-# Enrich from LinkedIn URLs
-job = client.enrich_contacts([
-    {"linkedin_url": "https://linkedin.com/in/johndoe"},
-    {"linkedin_url": "https://linkedin.com/in/janesmith"}
-])
-
-# Or enrich from name + company
-job = client.enrich_contacts([
-    {
-        "first_name": "John",
-        "last_name": "Doe",
-        "company_domain": "salesforce.com"
-    }
-])
-
-# Check enrichment status
-status = client.get_enrichment_status(job['job_id'])
-```
-
 ### Search Companies
-
-Find companies matching your ideal customer profile:
 
 ```python
 companies = client.search_companies(
@@ -146,21 +229,7 @@ for company in companies['results']:
     print(f"{company['name']} - {company['industry']}")
 ```
 
-### Manage Contact Lists
-
-Organize your leads into lists:
-
-```python
-# Create a new list
-my_list = client.create_list(name="Q1 Prospects", list_type="people")
-
-# Get list contents
-contacts = client.get_list_contents(my_list['id'])
-```
-
 ## Email Verification Response
-
-The email verification API returns ZeroBounce-compatible responses:
 
 ```json
 {
@@ -168,8 +237,6 @@ The email verification API returns ZeroBounce-compatible responses:
   "status": "valid",
   "sub_status": "",
   "free_email": false,
-  "account": "john",
-  "domain": "example.com",
   "mx_record": "mx.example.com",
   "mx_found": true,
   "smtp_provider": "google",
@@ -195,7 +262,7 @@ from anybody_client import AnybodyClient, AnybodyAPIError
 client = AnybodyClient(api_key="your_api_key")
 
 try:
-    results = client.search_people(job_title="CEO")
+    job = client.enrich_contacts([...])
 except AnybodyAPIError as e:
     if e.status_code == 402:
         print("Insufficient credits - upgrade at https://anybody.com/app/billing")
@@ -207,11 +274,10 @@ except AnybodyAPIError as e:
 
 ## Rate Limits & Credits
 
+- **Lead Enrichment**: Credits based on matched contacts
 - **Contact Search**: Free tier includes daily search limits
-- **Email Reveal**: Costs credits based on your plan
-- **Phone Reveal**: Costs credits based on your plan
+- **Email/Phone Reveal**: Credits based on your plan
 - **Email Verification**: 1 credit per email verified
-- **Bulk Verification**: Up to 2,000 emails per request
 
 Check your credit balance:
 
@@ -231,16 +297,16 @@ Full API documentation is available at:
 ## Use Cases
 
 ### Sales Prospecting
-Find decision-makers at target accounts with verified emails for cold outreach.
+Enrich LinkedIn Sales Navigator exports with verified emails for cold outreach.
+
+### CRM Data Enrichment
+Fill in missing contact data in your CRM with verified emails and phone numbers.
 
 ### Recruiting
 Source candidates with direct contact information to bypass LinkedIn InMail limits.
 
 ### Marketing
 Build targeted email lists with verified addresses to improve deliverability.
-
-### Data Enrichment
-Enhance your CRM with missing emails, phone numbers, and company data.
 
 ## Support
 
@@ -254,4 +320,4 @@ MIT License - see [LICENSE](LICENSE) for details.
 
 ---
 
-**Start finding verified B2B leads today at [Anybody.com](https://anybody.com)**
+**Start enriching your B2B leads today at [Anybody.com](https://anybody.com)**
